@@ -94,7 +94,7 @@ curl http://localhost/
 
 Service files use `/opt/pivac-venv/bin/python` and include /usr/sbin
 in PATH. GPIO uses distribution libgpiod bindings (1.x or 2.x), SPI uses
-spidev, and PWM uses smbus2; no Blinka board detection is required.
+spidev from the virtual environment, and PWM uses smbus2; no Blinka board detection is required.
 The JSON API retains port 80.
 
 ## Verification
@@ -110,3 +110,8 @@ timeouts and full-output fallback. Pi Zero hardware still needs physical
 regression testing; the connected target is the Geniatech RK3566.
 A responding I2C address is not unique chip identification; an SPI node
 does not prove that the physical screen is displaying correctly.
+
+Older Geniatech Debian images may contain retired Bullseye backports entries.
+If apt reports 404 for backports, back up /etc/apt/sources.list and disable
+only the unavailable backports entries before retrying. The installer does
+not automatically rewrite distribution repositories.

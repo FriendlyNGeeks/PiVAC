@@ -70,7 +70,7 @@ trap cleanup EXIT
 
 apt-get update
 apt-get install -y --no-install-recommends git python3-venv python3-pip \
-    python3-spidev python3-libgpiod python3-pil python3-numpy python3-requests \
+    gcc python3-dev python3-libgpiod python3-pil python3-numpy python3-requests \
     i2c-tools fonts-dejavu-core psmisc
 
 git clone --depth 1 --branch main "$repo_url" "$work_dir/source"
