@@ -98,6 +98,24 @@ class GPIORequests(unittest.TestCase):
 
 
 class DisplayTransport(unittest.TestCase):
+    def test_sleep_blanks_panel_and_wake_waits_before_display_on(self):
+        screen = hardware.Display.__new__(hardware.Display)
+        screen.sleeping = False
+        screen.command = Mock()
+        screen.set_sleep(True)
+        self.assertTrue(screen.sleeping)
+        self.assertEqual(screen.command.call_args_list,
+                         [unittest.mock.call(0x28), unittest.mock.call(0x10)])
+        screen.command.reset_mock()
+        screen.set_sleep(True)
+        screen.command.assert_not_called()
+        with patch.object(hardware.time, "sleep") as delay:
+            screen.set_sleep(False)
+            delay.assert_called_once_with(0.12)
+        self.assertEqual(screen.command.call_args_list,
+                         [unittest.mock.call(0x11), unittest.mock.call(0x29)])
+        self.assertFalse(screen.sleeping)
+
     def test_spi_configuration_uses_kernel_cs_and_rgb565(self):
         from PIL import Image
         spi = Mock()

@@ -84,7 +84,11 @@ You can also edit `rotation` in `/etc/pivac/hardware.json` and restart
 `pivac.service`. Only 0/180 are supported for the portrait layout.
 
 Defaults are in `hardware.py`. Backlight stays lit for five minutes
-after startup; button B wakes it for five seconds. Set `shutdown_button`
+after startup; button B wakes it for five seconds. On timeout the controller
+receives display-off and sleep-in commands, then sleep-out/display-on when
+woken. Rendering pauses during sleep. GPIO backlight control is also requested;
+a backlight that stays illuminated requires checking its header connection or
+the PiTFT backlight jumper. Set `shutdown_button`
 to true after confirming button wiring to enable button A: hold A for
 five seconds to shut down, and release early to cancel. A button already
 held during startup must be released before shutdown can arm. Buttons are

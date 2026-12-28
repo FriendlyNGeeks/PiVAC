@@ -30,6 +30,7 @@ class monitor:
         self.buttonA = GPIO(self.hardware["button_a"], pull_up=True)
         self.buttonB = GPIO(self.hardware["button_b"], pull_up=True)
         self.controls = ButtonControls(time.monotonic(), self.hardware["shutdown_button"])
+        self.screen_awake = True
         self.rows = []
         self._render(None)
 
@@ -40,7 +41,7 @@ class monitor:
             degree = fetchTemps.prometheusResponse(name, item["Address"][0]["URL"],
                                                    item["Address"][1]["IP"])
             color, speed = fetchTemps.get_Color(int(degree), item["Fan"])
-            text = label + (": NA" if degree in ("-1", "", "0") else ": " + degree + "°")
+            text = label + (": NA" if degree in ("-1", "", "0") else ": " + degree + "Â°")
             rows.append((text, color))
             data.append({name: dict(name=name, disName=label, temp=degree,
                                    color=color, speed=speed)})
@@ -82,6 +83,10 @@ class monitor:
                 for event in state["events"]:
                     logging.info(event)
                 self.backlight.value = state["backlight"]
+                if self.screen_awake != state["backlight"]:
+                    self.disp.set_sleep(not state["backlight"])
+                    self.screen_awake = state["backlight"]
+                    logging.info("TFT %s", "awake" if self.screen_awake else "asleep")
                 if state["shutdown"]:
                     logging.warning("Button A held five seconds; powering off")
                     subprocess.run(["/usr/bin/systemctl", "poweroff"], check=True)
@@ -93,7 +98,7 @@ class monitor:
                 if future is None and now >= next_fetch:
                     future = network.submit(self._fetch_temperatures)
                     next_fetch = now + 120
-                if now >= next_frame or state["countdown"] != last_countdown:
+                if self.screen_awake and (now >= next_frame or state["countdown"] != last_countdown):
                     self._render(state["countdown"])
                     last_countdown = state["countdown"]
                     next_frame = now + 1

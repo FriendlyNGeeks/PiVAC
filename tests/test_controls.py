@@ -75,6 +75,8 @@ class ResponsiveMonitor(unittest.TestCase):
         from unittest.mock import PropertyMock
         type(screen.buttonB).value = PropertyMock(side_effect=[True, False, False])
         screen.backlight = Mock()
+        screen.disp = Mock()
+        screen.screen_awake = True
         screen._render = Mock()
         screen._fetch_temperatures = Mock()
         future = Mock()
@@ -89,6 +91,8 @@ class ResponsiveMonitor(unittest.TestCase):
                     screen.start()
         self.assertTrue(screen.backlight.value)
         self.assertEqual(screen.controls.stable, (False, True))
+        from unittest.mock import call
+        self.assertEqual(screen.disp.set_sleep.call_args_list, [call(True), call(False)])
         executor.submit.assert_called_once()
         future.result.assert_not_called()
 

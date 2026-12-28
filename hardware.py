@@ -140,6 +140,20 @@ class Display:
         self.command(0x13)
         self.command(0x29)
         time.sleep(0.1)
+        self.sleeping = False
+
+    def set_sleep(self, sleeping):
+        sleeping = bool(sleeping)
+        if sleeping == self.sleeping:
+            return
+        if sleeping:
+            self.command(0x28)  # display off, independently of backlight wiring
+            self.command(0x10)  # sleep in
+        else:
+            self.command(0x11)  # sleep out; wait before sending image data
+            time.sleep(0.12)
+            self.command(0x29)
+        self.sleeping = sleeping
 
     def command(self, command, data=None):
         self.dc.value = False
