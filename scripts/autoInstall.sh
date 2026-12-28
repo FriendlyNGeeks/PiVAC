@@ -17,8 +17,15 @@ Usage: sudo bash autoInstall.sh [flags]
   --modeswitch                   Opt into Realtek switching (disables Wi-Fi)
   --no-start                    Install without starting the service
   --check                        Inspect board detection without changes
+Mount parameters (for --action mount or --configure-mount; omitted fields prompt):
+  --share //SERVER/SHARE[/FOLDER]  Remote SMB share; quote paths with spaces
+  --mountpoint /ABSOLUTE/PATH     Local directory (prompt default: /mnt/pivac-config)
+  --username USER                SMB login name; password is always prompted hidden
+  --domain DOMAIN                Optional domain; use --domain "" for none
+  --config-file FILENAME         JSON filename (prompt default: remote_config.json)
 The installer creates /usr/local/bin/pivac with start/stop/status/wizard commands.
 SMB passwords are entered interactively and saved locally in a root-only file.
+Examples after installation: pivac --mount --help; pivac install --help
 HELP
         exit 0
     fi

@@ -85,6 +85,17 @@ pivac rotate 0
 pivac doctor
 ```
 
+Every command has detailed help, including parameters, defaults and examples:
+
+```sh
+pivac mount --help
+pivac install --help
+pivac logs --help
+```
+
+Leading command flags work as aliases: `pivac --mount --help` is equivalent
+to `pivac mount --help`, and `pivac --start` is equivalent to `pivac start`.
+
 Service/configuration commands request sudo when needed. The wizard includes
 full install/update, prerequisites, automount, SPI/I2C setup, source update,
 watchdog service, diagnostics, optional Realtek mode switching, and rotation.
@@ -147,6 +158,17 @@ Run `pivac mount`, choose option 3 in `pivac wizard`, or pass
 local mount directory, username, optional domain, hidden password, and JSON
 filename (default `remote_config.json`). No personal connection details are
 included in the installer.
+
+Nonsecret fields may also be supplied as flags; any omitted fields are
+prompted. The password is always requested with terminal echo disabled:
+
+```sh
+pivac --mount --share "//server/share/folder" --mountpoint /mnt/pivac-config --username smb-user --domain WORKGROUP --config-file remote_config.json
+```
+
+Use `--domain ""` for no domain. Quote share paths or directories containing
+spaces. `--config-file` takes only a filename, not a full path. There is no
+password flag, so the password stays out of shell history and process arguments.
 
 Credentials are saved only on the installing machine in
 `/etc/pivac/private/smb.credentials` (mode 0600, in a 0700 directory).

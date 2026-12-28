@@ -34,6 +34,11 @@ def arguments(argv=None):
     parser.add_argument("--modeswitch", action="store_true")
     parser.add_argument("--no-start", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--share", help="SMB share for mount setup; omit to prompt.")
+    parser.add_argument("--mountpoint", help="Absolute local mount directory; omit to prompt.")
+    parser.add_argument("--username", help="SMB username; omit to prompt. Password is always hidden and prompted.")
+    parser.add_argument("--domain", help="Optional SMB domain; use an empty string for none.")
+    parser.add_argument("--config-file", help="JSON filename within the share; omit to prompt.")
     return parser.parse_args(argv)
 
 
@@ -171,7 +176,12 @@ class Installer:
 
     def mount(self):
         source = self.get_source()
-        run(["python3", source / "scripts/configure_mount.py"])
+        command = ["python3", source / "scripts/configure_mount.py"]
+        for field in ("share", "mountpoint", "username", "domain", "config_file"):
+            value = getattr(self.args, field)
+            if value is not None:
+                command += ["--" + field.replace("_", "-"), value]
+        run(command)
         if service_active():
             run(["systemctl", "restart", "pivac.service"])
 

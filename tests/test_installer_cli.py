@@ -27,6 +27,58 @@ class CommandTests(unittest.TestCase):
         self.assertIn("start", output.getvalue())
         run.assert_not_called()
 
+    def test_every_command_has_detailed_side_effect_free_help(self):
+        with patch.object(pivac_cli.subprocess, "run") as run:
+            for command in pivac_cli.COMMANDS:
+                with contextlib.redirect_stdout(io.StringIO()) as output:
+                    with self.assertRaises(SystemExit) as result:
+                        pivac_cli.main([command, "--help"])
+                self.assertEqual(result.exception.code, 0)
+                self.assertIn("Example", output.getvalue())
+            run.assert_not_called()
+
+    def test_flag_alias_mount_help_and_optional_parameters(self):
+        argv = pivac_cli.normalize_command(["--mount", "--share", "//example.invalid/shared folder",
+                                             "--username", "test-user", "--domain", ""])
+        args = pivac_cli.parser().parse_args(argv)
+        with patch.object(pivac_cli.os, "geteuid", return_value=0, create=True):
+            command = pivac_cli.command_for(args)
+        self.assertEqual(command[-6:], ["--share", "//example.invalid/shared folder",
+                                       "--username", "test-user", "--domain", ""])
+        helper = configure_mount.arguments(["--share", "//example.invalid/share",
+                                            "--mountpoint", "/mnt/example", "--username", "test-user"])
+        self.assertEqual(helper.share, "//example.invalid/share")
+        self.assertIsNone(helper.domain)
+        self.assertIsNone(helper.config_file)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            with self.assertRaises(SystemExit) as result:
+                pivac_cli.main(["--mount", "--help"])
+        self.assertEqual(result.exception.code, 0)
+        self.assertIn("--mountpoint", output.getvalue())
+        self.assertIn("ALWAYS", output.getvalue())
+
+    def test_mount_parameters_reach_the_prompted_helper(self):
+        args = installer.arguments(["--action", "mount", "--share", "//example.invalid/share",
+                                    "--username", "test-user", "--domain", ""])
+        setup = installer.Installer(args, "/tmp/example-source")
+        setup.get_source = Mock(return_value=Path("/tmp/example-source"))
+        with patch.object(installer, "run") as run, patch.object(installer, "service_active", return_value=False):
+            setup.mount()
+        run.assert_called_once_with(["python3", Path("/tmp/example-source/scripts/configure_mount.py"),
+                                     "--share", "//example.invalid/share",
+                                     "--username", "test-user", "--domain", ""])
+
+    def test_password_arguments_are_rejected(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as result:
+                pivac_cli.parser().parse_args(["mount", "--password", "synthetic-secret"])
+        self.assertEqual(result.exception.code, 2)
+
+    def test_negative_log_count_is_rejected(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                pivac_cli.parser().parse_args(["logs", "--lines", "-1"])
+
     def test_start_stop_and_wizard_commands(self):
         with patch.object(pivac_cli.os, "geteuid", return_value=1000, create=True):
             args = pivac_cli.parser().parse_args(["stop"])

@@ -1,4 +1,5 @@
 """Prompted CIFS automount setup. Secrets are never accepted as command arguments."""
+import argparse
 import getpass
 import json
 import os
@@ -97,7 +98,18 @@ def save_configuration(source, mountpoint, username, password, domain="", filena
     return mountpoint
 
 
-def configure():
+def arguments(argv=None):
+    parser = argparse.ArgumentParser(description="Configure a prompted SMB automount; the password is never a flag.")
+    parser.add_argument("--share", help="SMB share or subfolder, //server/share[/folder]; omit to prompt.")
+    parser.add_argument("--mountpoint", help="Absolute local directory; omit to prompt (default: /mnt/pivac-config).")
+    parser.add_argument("--username", help="SMB username; omit to prompt.")
+    parser.add_argument("--domain", help="Optional domain/workgroup; omit to prompt or pass an empty string for none.")
+    parser.add_argument("--config-file", help="JSON filename; omit to prompt (default: remote_config.json).")
+    return parser.parse_args(argv)
+
+
+def configure(argv=None):
+    args = arguments(argv)
     if os.geteuid() != 0:
         raise PermissionError("Mount configuration needs root; run pivac mount")
     with open("/dev/tty", "r+") as tty:
@@ -108,12 +120,12 @@ def configure():
             if not value:
                 raise ValueError("Input closed; no mount settings were saved")
             return value.rstrip("\r\n") or default or ""
-        source = prompt("SMB share path (//server/share or //server/share/folder)")
-        mountpoint = prompt("Local mount directory", "/mnt/pivac-config")
-        username = prompt("SMB username")
-        domain = prompt("SMB domain/workgroup (optional)")
+        source = args.share if args.share is not None else prompt("SMB share path (//server/share or //server/share/folder)")
+        mountpoint = args.mountpoint if args.mountpoint is not None else prompt("Local mount directory", "/mnt/pivac-config")
+        username = args.username if args.username is not None else prompt("SMB username")
+        domain = args.domain if args.domain is not None else prompt("SMB domain/workgroup (optional)")
         password = getpass.getpass("SMB password: ", stream=tty)
-        filename = prompt("Remote configuration filename", "remote_config.json")
+        filename = args.config_file if args.config_file is not None else prompt("Remote configuration filename", "remote_config.json")
     validate(source, mountpoint, username, password, domain, filename)
     subprocess.run(["apt-get", "install", "-y", "--no-install-recommends", "cifs-utils"], check=True)
     mountpoint = save_configuration(source, mountpoint, username, password, domain, filename)
