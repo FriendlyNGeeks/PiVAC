@@ -84,8 +84,15 @@ You can also edit `rotation` in `/etc/pivac/hardware.json` and restart
 `pivac.service`. Only 0/180 are supported for the portrait layout.
 
 Defaults are in `hardware.py`. Backlight stays lit for five minutes
-after startup; button B wakes it. Button A shutdown is disabled by
-default until wiring and button polarity have been checked.
+after startup; button B wakes it for five seconds. Set `shutdown_button`
+to true after confirming button wiring to enable button A: hold A for
+five seconds to shut down, and release early to cancel. A button already
+held during startup must be released before shutdown can arm. Buttons are
+debounced and polled separately from background temperature requests.
+Button transitions appear in the service journal.
+
+The Geniatech profile starts at column 52 to cover the leftmost pixel
+column; `x_offset` remains configurable for different panel variants.
 
 Configure fan channel numbers and Prometheus URLs in the existing data
 config. A `Fan` value may be a single channel or an array: `"Fan": [3, 7]`
@@ -115,7 +122,7 @@ bash scripts/autoInstall.sh --check
 
 Tests cover both board profiles, rejecting unverified RK3588 auto-detection,
 config overrides, SPI mode/CS/RGB565, PWM output bounds, temperature
-timeouts and full-output fallback. Pi Zero hardware still needs physical
+timeouts and full-output fallback, plus button debounce, wake, cancellation and hold-to-shutdown. Pi Zero hardware still needs physical
 regression testing; the connected target is the Geniatech RK3566.
 A responding I2C address is not unique chip identification; an SPI node
 does not prove that the physical screen is displaying correctly.
