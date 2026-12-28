@@ -53,15 +53,18 @@
 - [Fan Temps/Colors](#temps-colors)
 
 ## Quick Start
+
+Supports Raspberry Pi Zero / Zero 2 and Geniatech XPI-3566-ZERO.
+See [hardware profiles, pinout and installation notes](GENIATECH-PORT-REVIEW.md).
+
 ```sh
-sudo passwd root
+wget -O /tmp/pivac-install.sh https://raw.githubusercontent.com/FriendlyNGeeks/PiVAC/main/scripts/autoInstall.sh
+sudo bash /tmp/pivac-install.sh --yes
 ```
-```sh
-su root
-```
-```sh
-wget -qO- https://raw.githubusercontent.com/FriendlyNGeeks/PiVAC/refs/heads/main/scripts/autoInstall.sh | bash -i
-```
+
+Realtek mode switching is disabled by default. Use `--check` to inspect
+board detection, or `--help` for installer options. Configuration is retained
+on upgrades. Other Rockchip boards require their own verified pinout.
 
 ## Getting Started
 Raspberry Pi Ventilation and Air Conditioning

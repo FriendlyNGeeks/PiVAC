@@ -1,0 +1,112 @@
+# Geniatech and Raspberry Pi hardware support
+
+PiVAC supports Raspberry Pi Zero/Zero 2 (BCM GPIO numbering) and the
+Geniatech XPI-3566-ZERO (RK3566) with a 1.14-inch ST7789 Mini PiTFT
+(135x240) and PCA9685 PWM board. RK3588 is not automatically assigned
+RK3566 pins. Other displays/boards need a verified profile.
+
+## Installation
+
+Save the installer before running it:
+
+```sh
+wget -O /tmp/pivac-install.sh https://raw.githubusercontent.com/FriendlyNGeeks/PiVAC/main/scripts/autoInstall.sh
+sudo bash /tmp/pivac-install.sh --yes
+```
+
+Use `--check` to inspect detection without changing the system.
+Use `--board raspberry-pi` or `--board geniatech-xpi3566-zero` to
+select a documented profile explicitly. `--no-start` installs without
+starting. Raspberry Pi SPI/I2C enablement may require rebooting.
+
+The installer installs Debian packages and an isolated Python environment;
+it does not upgrade the whole OS or change fstab. Existing fallback data
+and hardware settings are retained, and an existing install is backed up.
+Remote configuration remains optional at
+`/usr/local/share/remote_config.json`; configure its mount separately.
+
+Realtek mode switching is OFF by default. The Geniatech board already
+exposes the adapter as Ethernet. Only pass `--modeswitch` on adapters
+that require it; that option disables Wi-Fi after switching.
+
+## Pin mappings
+
+GPIO pairs below are Linux gpiochip number and line offset, not BCM or
+global sysfs numbers. Physical header pin numbers assume directly stacked
+HATs. Common ground and appropriate 3.3 V logic are required.
+
+| Signal | Header pin | Pi Zero | XPI-3566-ZERO |
+| --- | --- | --- | --- |
+| PWM SDA/SCL | 3 / 5 | I2C1 | I2C1 |
+| TFT MOSI / SCK / CS | 19 / 23 / 24 | SPI0.0 | SPI3.0 |
+| TFT D/C | 22 | [0,25] | [4,20] GPIO4_C4 |
+| Backlight | 15 | [0,22] | [1,4] GPIO1_A4 |
+| Button A | 16 | [0,23] | [4,17] GPIO4_C1 |
+| Button B | 18 | [0,24] | [4,14] GPIO4_B6 |
+
+Sources: Geniatech XPI-3566-ZERO Specification V1.4, section 5.1,
+and Debian Development Guide V1.0, section 4.6.2 (UART4).
+These PDFs were checked against the connected board's pin consumers.
+[Vendor specification](https://file.geniatech.com/download/xpi/XPI-3566-ZERO_Specification_V1.4_EN.pdf)
+and [Adafruit Mini PiTFT pinout](https://learn.adafruit.com/adafruit-mini-pitft-135x240-color-tft-add-on-for-raspberry-pi/pinouts).
+
+The Geniatech backlight shares UART4 RX. The service releases that UART
+at runtime only if it is not a console and no process has the port open.
+No boot image is rewritten. To restore UART4, stop PiVAC and reboot,
+or rebind fe680000.serial to its original driver after releasing GPIOs.
+This is for the dedicated PiVAC controller; it makes UART4 unavailable
+while PiVAC uses its backlight pin.
+
+SPI uses kernel-managed CS, mode 0, MSB-first, and 8 MHz by default.
+It overrides the vendor image's LSB-first SPI setting. The PCA9685
+default is I2C bus 1, address 64 (0x40), 25 Hz, preserving the old project
+frequency. Verify the frequency/electrical interface for your fans.
+The RK3566's own PWM channels are not involved.
+
+## Configuration and operation
+
+`/etc/pivac/hardware.json` selects the hardware profile and optional
+overrides. For example:
+
+```json
+{
+  "board": "geniatech-xpi3566-zero",
+  "spi_speed": 8000000,
+  "rotation": 180,
+  "shutdown_button": false
+}
+```
+
+Defaults are in `hardware.py`. Backlight stays lit for five minutes
+after startup; button B wakes it. Button A shutdown is disabled by
+default until wiring and button polarity have been checked.
+
+Configure fan channel numbers and Prometheus URLs in the existing data
+config. Configured fans start at full output, then follow temperatures.
+Unavailable temperatures select full output (FAILSAFE), not LOW.
+Unconfigured channels are left untouched.
+
+```sh
+sudo systemctl status pivac
+sudo journalctl -u pivac -f
+curl http://localhost/
+```
+
+Service files use `/opt/pivac-venv/bin/python` and include /usr/sbin
+in PATH. GPIO uses distribution libgpiod bindings (1.x or 2.x), SPI uses
+spidev, and PWM uses smbus2; no Blinka board detection is required.
+The JSON API retains port 80.
+
+## Verification
+
+```sh
+python3 -m unittest discover -s tests -v
+bash scripts/autoInstall.sh --check
+```
+
+Tests cover both board profiles, rejecting unverified RK3588 auto-detection,
+config overrides, SPI mode/CS/RGB565, PWM output bounds, temperature
+timeouts and full-output fallback. Pi Zero hardware still needs physical
+regression testing; the connected target is the Geniatech RK3566.
+A responding I2C address is not unique chip identification; an SPI node
+does not prove that the physical screen is displaying correctly.

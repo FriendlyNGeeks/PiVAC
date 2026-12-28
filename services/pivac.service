@@ -1,11 +1,17 @@
 [Unit]
-Description=HTTP response UptimeKuma and Prometheus json API
-After=multi-user.target
+Description=PiVAC fan controller, TFT monitor and JSON API
+Wants=network-online.target
+After=network-online.target
 
 [Service]
-ExecStart=/usr/bin/python3 /usr/local/bin/pivac/main.py
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin
+Environment=PIVAC_HARDWARE_CONFIG=/etc/pivac/hardware.json
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=/opt/pivac-venv/bin/python /usr/local/bin/pivac/hardware.py --prepare
+ExecStart=/opt/pivac-venv/bin/python /usr/local/bin/pivac/main.py
 WorkingDirectory=/usr/local/bin/pivac
 Restart=always
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target

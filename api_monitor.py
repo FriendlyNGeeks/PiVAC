@@ -10,10 +10,9 @@ import os  # shutdown button
 import numpy  # array to json mapping
 import time  # loops sleep
 import subprocess
-import digitalio
-import board
+import json
+from hardware import Display, GPIO, load_config
 from PIL import Image, ImageDraw, ImageFont
-from adafruit_rgb_display import st7789
 import fetchConfig
 import fetchTemps
 
@@ -37,9 +36,6 @@ def _measure_text(draw: ImageDraw.ImageDraw, font: ImageFont.FreeTypeFont, text:
     return draw.textsize(text, font=font)
 
 
-# Config for display baudrate (default max is 24mhz):
-BAUDRATE = 64000000
-
 class monitor():
     def __init__(self):
         self.mainConfig = fetchConfig.fetch_Settings()
@@ -47,28 +43,12 @@ class monitor():
         self.protoArray = []
         self.dispArray = []
         self.shutdown_eval = False
-        # Configuration for CS and DC pins (these are FeatherWing defaults on M0/M4):
-        self.cs_pin = digitalio.DigitalInOut(board.CE0)
-        self.dc_pin = digitalio.DigitalInOut(board.D25)
-        self.reset_pin = None
-        # Setup SPI bus using hardware SPI:
-        self.spi = board.SPI()
-        # Create the ST7789 display:
-        self.disp = st7789.ST7789(
-            self.spi,
-            cs=self.cs_pin,
-            dc=self.dc_pin,
-            rst=self.reset_pin,
-            baudrate=BAUDRATE,
-            width=135,
-            height=240,
-            x_offset=53,
-            y_offset=40,
-        )
+        self.hardware = load_config()
+        self.disp = Display(self.hardware)
         # Create blank image for drawing.
         # Make sure to create image with mode 'RGB' for full color.
         self.image = Image.new("RGB", (self.disp.width, self.disp.height))
-        self.rotation = 180
+        self.rotation = self.hardware["rotation"]
         # Get drawing object to draw on image.
         self.draw = ImageDraw.Draw(self.image)
         # Draw a black filled box to clear the image.
@@ -86,17 +66,14 @@ class monitor():
         # Some other nice fonts to try: http://www.dafont.com/bitmap.php
         self.font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 24)
 
-        # Backlight Toggle Dependancies
-        self.backlight = digitalio.DigitalInOut(board.D22)
-        self.backlight.switch_to_output()
-        self.backlight.value = False
-        # Hat Buttons Dependancies
-        self.buttonA = digitalio.DigitalInOut(board.D23)
-        self.buttonB = digitalio.DigitalInOut(board.D24)
-        self.buttonA.switch_to_input()
-        self.buttonB.switch_to_input()
+        self.backlight = GPIO(self.hardware["backlight"], output=True, value=True)
+        self.buttonA = GPIO(self.hardware["button_a"], pull_up=True)
+        self.buttonB = GPIO(self.hardware["button_b"], pull_up=True)
         self.getURL = 121
-        self.lcdBacklight = 0
+        self.lcdBacklight = 300
+        self.draw.text((0, 10), "PiVAC", font=self.font, fill="#FFFFFF")
+        self.draw.text((0, 50), "Starting...", font=self.font, fill="#00FF00")
+        self.disp.image(self.image, self.rotation)
         
     def start(self):
 
@@ -108,7 +85,7 @@ class monitor():
                 if self.lcdBacklight <= 0:
                     self.backlight.value = False  # turn off backlight
                     self.draw.rectangle((0, 0, self.disp.width, self.disp.height), outline=0, fill=0)
-            if self.buttonB.value and not self.buttonA.value:  # just button A pressed
+            if self.hardware["shutdown_button"] and self.buttonB.value and not self.buttonA.value:  # just button A pressed
                 self.lcdBacklight = 5
                 self.draw.rectangle((0, 0, self.disp.width, self.disp.height), outline=0, fill=0)
                 self.backlight.value = True
@@ -158,12 +135,12 @@ class monitor():
                 protoJson = {"data":[{x[0]:{"name": x[0], "disName": x[1], "temp": x[2], "color": x[3], "speed": x[4]}} for i, x in enumerate(lists)]}
                 print("OBJECT_ARRAY:",str(protoJson))
 
-                os.environ['jsonData'] = str(protoJson)
+                os.environ['jsonData'] = json.dumps(protoJson)
                 print("JSON SET:",os.environ.get('jsonData'))
                 
                 dispArray = []
                 for i in range(len(mainArray)):
-                    if mainArray[i][1] != "0" and mainArray[i][1] != "":
+                    if mainArray[i][1] not in ("0", "", "-1"):
                         dispArray.append(mainArray[i][0] + ": " + mainArray[i][1] + "°")
                     else:
                         dispArray.append(mainArray[i][0] + ": NA")
@@ -189,7 +166,7 @@ class monitor():
             if self.shutdown_eval != True:
                 # Write four lines of text.
                 y = self.top
-                self.draw.text((self.x, y), IP.split(".")[1]+"."+IP.split(".")[2]+"."+IP.split(".")[3], font=self.font, fill="#FFFFFF")
+                self.draw.text((self.x, y), IP.strip() or "No IP", font=self.font, fill="#FFFFFF")
                 y += _measure_text(self.draw, self.font, IP)[1]
                 self.draw.text((self.x, y), CPU, font=self.font, fill="#808080")
                 y += _measure_text(self.draw, self.font, CPU)[1]
