@@ -24,7 +24,7 @@ HELP
     fi
 done
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-if [ -f "$script_dir/installer.py" ]; then
+if [ "$script_dir" = /opt/pivac/scripts ] && [ -f "$script_dir/installer.py" ]; then
     exec python3 "$script_dir/installer.py" "$@"
 fi
 if ! command -v python3 >/dev/null 2>&1; then
