@@ -85,9 +85,12 @@ class GPIO:
             self.chip = gpiod.Chip("/dev/gpiochip%d" % chip)
             self.line = self.chip.get_line(self.offset)
             flags = gpiod.LINE_REQ_FLAG_BIAS_PULL_UP if pull_up else 0
-            self.line.request(consumer="pivac",
-                              type=gpiod.LINE_REQ_DIR_OUT if output else gpiod.LINE_REQ_DIR_IN,
-                              flags=flags, default_vals=[int(value)] if output else [])
+            arguments = dict(consumer="pivac",
+                             type=gpiod.LINE_REQ_DIR_OUT if output else gpiod.LINE_REQ_DIR_IN,
+                             flags=flags)
+            if output:
+                arguments["default_vals"] = [int(value)]
+            self.line.request(**arguments)
 
     @property
     def value(self):

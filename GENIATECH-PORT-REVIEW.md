@@ -115,3 +115,8 @@ Older Geniatech Debian images may contain retired Bullseye backports entries.
 If apt reports 404 for backports, back up /etc/apt/sources.list and disable
 only the unavailable backports entries before retrying. The installer does
 not automatically rewrite distribution repositories.
+
+On this Debian 11 image, security package files were also removed from the
+configured mirror. They were available from
+https://archive.debian.org/debian-security; source changes were backed up
+before switching that source to the archive.

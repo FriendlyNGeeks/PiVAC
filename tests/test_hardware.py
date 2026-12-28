@@ -62,6 +62,21 @@ class FanControl(unittest.TestCase):
             set_speed.assert_not_called()
 
 
+class GPIORequests(unittest.TestCase):
+    def test_gpiod1_input_request_has_no_output_defaults(self):
+        from types import SimpleNamespace
+        line = Mock()
+        chip = Mock()
+        chip.get_line.return_value = line
+        module = SimpleNamespace(Chip=Mock(return_value=chip),
+                                 LINE_REQ_DIR_OUT=3, LINE_REQ_DIR_IN=2,
+                                 LINE_REQ_FLAG_BIAS_PULL_UP=32)
+        with patch.dict(sys.modules, gpiod=module):
+            pin = hardware.GPIO([4, 17], pull_up=True)
+            line.request.assert_called_once_with(consumer="pivac", type=2, flags=32)
+            pin.close()
+
+
 class DisplayTransport(unittest.TestCase):
     def test_spi_configuration_uses_kernel_cs_and_rgb565(self):
         from PIL import Image
