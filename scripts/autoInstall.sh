@@ -4,6 +4,7 @@ set -euo pipefail
 export PATH="${PATH:+$PATH:}/usr/local/sbin:/usr/sbin:/sbin"
 
 board=auto
+rotation=
 assume_yes=false
 start_service=true
 mode_switch=false
@@ -13,12 +14,13 @@ install_dir=/usr/local/bin/pivac
 venv_dir=/opt/pivac-venv
 
 usage() {
-    echo "Usage: sudo bash autoInstall.sh [--yes] [--board auto|raspberry-pi|geniatech-xpi3566-zero] [--modeswitch] [--no-start] [--check]"
+    echo "Usage: sudo bash autoInstall.sh [--yes] [--board auto|raspberry-pi|geniatech-xpi3566-zero] [--rotation 0|180] [--modeswitch] [--no-start] [--check]"
 }
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --yes) assume_yes=true ;;
         --board) [ "$#" -ge 2 ] || { usage; exit 2; }; board=$2; shift ;;
+        --rotation) [ "$#" -ge 2 ] || { usage; exit 2; }; rotation=$2; case "$rotation" in 0|180) ;; *) echo "Rotation must be 0 or 180" >&2; exit 2 ;; esac; shift ;;
         --modeswitch) mode_switch=true ;;
         --no-start) start_service=false ;;
         --check) check_only=true ;;
@@ -40,6 +42,7 @@ case "$board" in
     *) echo "Unknown board profile: $board" >&2; exit 2 ;;
 esac
 echo "Board profile: $board"
+echo "TFT rotation: ${rotation:-board default}"
 echo "Realtek USB mode switching: $mode_switch (off by default)"
 echo "Install directory: $install_dir; Python environment: $venv_dir"
 if "$check_only"; then exit 0; fi
@@ -96,6 +99,17 @@ if [ -f "$work_dir/default_config.json" ]; then
 fi
 if [ ! -f /etc/pivac/hardware.json ]; then
     printf '{"board":"%s"}\n' "$board" >/etc/pivac/hardware.json
+fi
+if [ -n "$rotation" ]; then
+    python3 - "$rotation" <<'PY'
+import json
+import sys
+from pathlib import Path
+path = Path("/etc/pivac/hardware.json")
+settings = json.loads(path.read_text())
+settings["rotation"] = int(sys.argv[1])
+path.write_text(json.dumps(settings, indent=2) + "\n")
+PY
 fi
 python3 -m venv --system-site-packages "$venv_dir"
 "$venv_dir/bin/python" -m pip install --no-cache-dir -r "$install_dir/requirements.txt"

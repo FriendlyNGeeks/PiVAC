@@ -24,9 +24,17 @@ class Profiles(unittest.TestCase):
             path.write_text(json.dumps(dict(board="geniatech-xpi3566-zero", spi_speed=4000000)))
             config = hardware.load_config(path)
             self.assertEqual(config["spi_bus"], 3)
+            self.assertEqual(config["rotation"], 0)
             self.assertEqual(config["spi_speed"], 4000000)
             config["dc"][0] = 999
             self.assertEqual(hardware.PROFILES["geniatech-xpi3566-zero"]["dc"], [4, 20])
+            path.write_text('{"board":"raspberry-pi"}')
+            self.assertEqual(hardware.load_config(path)["rotation"], 180)
+            path.write_text('{"board":"geniatech-xpi3566-zero","rotation":180}')
+            self.assertEqual(hardware.load_config(path)["rotation"], 180)
+            path.write_text('{"board":"geniatech-xpi3566-zero","rotation":90}')
+            with self.assertRaises(ValueError):
+                hardware.load_config(path)
             path.write_text('{"board":"raspberry-pi","spii_bus":3}')
             with self.assertRaises(ValueError):
                 hardware.load_config(path)

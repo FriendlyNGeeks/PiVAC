@@ -11,11 +11,11 @@ PROFILES = {
     "raspberry-pi": dict(i2c_bus=1, address=0x40, pwm_frequency=25,
                          spi_bus=0, spi_device=0, spi_speed=8000000,
                          dc=[0, 25], backlight=[0, 22],
-                         button_a=[0, 23], button_b=[0, 24], release_uart4=False),
+                         button_a=[0, 23], button_b=[0, 24], release_uart4=False, rotation=180),
     "geniatech-xpi3566-zero": dict(i2c_bus=1, address=0x40, pwm_frequency=25,
                                   spi_bus=3, spi_device=0, spi_speed=8000000,
                                   dc=[4, 20], backlight=[1, 4],
-                                  button_a=[4, 17], button_b=[4, 14], release_uart4=True),
+                                  button_a=[4, 17], button_b=[4, 14], release_uart4=True, rotation=0),
 }
 
 
@@ -38,10 +38,12 @@ def load_config(path=None):
         raise ValueError("Unknown board profile: " + name)
     config = copy.deepcopy(PROFILES[name])
     config.update(width=135, height=240, x_offset=53, y_offset=40,
-                  rotation=180, shutdown_button=False)
+                  shutdown_button=False)
     if set(overrides) - set(config):
         raise ValueError("Unknown hardware settings: " + str(set(overrides) - set(config)))
     config.update(overrides)
+    if config["rotation"] not in (0, 180) or isinstance(config["rotation"], bool):
+        raise ValueError("TFT rotation must be 0 or 180 degrees for the portrait display")
     config["board"] = name
     return config
 

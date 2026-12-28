@@ -72,10 +72,16 @@ overrides. For example:
 {
   "board": "geniatech-xpi3566-zero",
   "spi_speed": 8000000,
-  "rotation": 180,
+  "rotation": 0,
   "shutdown_button": false
 }
 ```
+
+Use installer switch `--rotation 0` or `--rotation 180` to choose the
+orientation. This explicitly updates rotation while preserving other existing
+hardware settings. Geniatech defaults to 0 degrees; Pi Zero retains 180.
+You can also edit `rotation` in `/etc/pivac/hardware.json` and restart
+`pivac.service`. Only 0/180 are supported for the portrait layout.
 
 Defaults are in `hardware.py`. Backlight stays lit for five minutes
 after startup; button B wakes it. Button A shutdown is disabled by
