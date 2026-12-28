@@ -61,7 +61,7 @@ class TerminalPrompts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             body = """from unittest.mock import patch
 import configure_mount
-with patch.object(configure_mount.os, "geteuid", return_value=0), patch.object(configure_mount.subprocess, "run"), patch.object(configure_mount, "save_configuration") as save:
+with patch.object(configure_mount.os, "geteuid", return_value=0), patch.object(configure_mount.subprocess, "run"), patch.object(configure_mount, "require_cifs_support"), patch.object(configure_mount, "save_configuration") as save:
     save.return_value = TARGET
     configure_mount.configure(["--share", "//example.invalid/share", "--mountpoint", TARGET, "--username", "test-user", "--domain", "", "--config-file", "remote_config.json"])
     assert save.call_args.args[3] == "synthetic-pty-password"
@@ -91,6 +91,33 @@ class EarlyMountValidation(unittest.TestCase):
                 configure_mount.configure(["--share", "/mnt/local", "--mountpoint", "//example.invalid/share"])
         opened.assert_not_called()
         password.assert_not_called()
+
+
+class KernelMountPreflight(unittest.TestCase):
+    def test_registered_cifs_needs_no_module_load(self):
+        with tempfile.TemporaryDirectory() as directory:
+            filesystems = Path(directory) / "filesystems"
+            filesystems.write_text("nodev\tcifs\n")
+            with patch.object(configure_mount.subprocess, "run") as run:
+                configure_mount.require_cifs_support(filesystems)
+            run.assert_not_called()
+
+    def test_loadable_cifs_is_registered_after_modprobe(self):
+        with tempfile.TemporaryDirectory() as directory:
+            filesystems = Path(directory) / "filesystems"
+            filesystems.write_text("nodev\tsysfs\n")
+            with patch.object(configure_mount.subprocess, "run",
+                              side_effect=lambda *args, **kwargs: filesystems.write_text("nodev\tcifs\n")) as run:
+                configure_mount.require_cifs_support(filesystems)
+            self.assertEqual(run.call_args.args[0], ["modprobe", "cifs"])
+
+    def test_missing_kernel_support_is_explained(self):
+        with tempfile.TemporaryDirectory() as directory:
+            filesystems = Path(directory) / "filesystems"
+            filesystems.write_text("nodev\tsysfs\n")
+            with patch.object(configure_mount.subprocess, "run"):
+                with self.assertRaisesRegex(RuntimeError, "CONFIG_CIFS=m/y"):
+                    configure_mount.require_cifs_support(filesystems)
 
 
 if __name__ == "__main__":

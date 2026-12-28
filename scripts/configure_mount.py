@@ -3,6 +3,7 @@ import argparse
 import getpass
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import shutil
@@ -120,11 +121,30 @@ def arguments(argv=None):
     return parser.parse_args(argv)
 
 
+def require_cifs_support(filesystems=Path("/proc/filesystems")):
+    def registered():
+        return any(line.split() and line.split()[-1] == "cifs"
+                   for line in filesystems.read_text().splitlines())
+    if registered():
+        return
+    try:
+        subprocess.run(["modprobe", "cifs"], capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        pass
+    if not registered():
+        raise RuntimeError(
+            "Running kernel " + platform.release() + " has no available CIFS filesystem. "
+            "Install a module matching this vendor kernel, or rebuild it with CONFIG_CIFS=m/y. "
+            "Changing the package mirror or installing cifs-utils cannot add kernel support. "
+            "No credentials or mount settings were changed.")
+
+
 def configure(argv=None):
     args = arguments(argv)
     if os.geteuid() != 0:
         raise PermissionError("Mount configuration needs root; run pivac mount")
     validate_paths(args.share, args.mountpoint)
+    require_cifs_support()
     # A terminal is non-seekable: buffered r+ uses BufferedRandom and fails.
     # Separate read/write streams also support stdin redirected by a bootstrap.
     with open("/dev/tty", "r") as tty_in, open("/dev/tty", "w") as tty_out:
@@ -163,7 +183,7 @@ if __name__ == "__main__":
     import sys
     try:
         configure()
-    except (OSError, ValueError, EOFError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, RuntimeError, EOFError, subprocess.CalledProcessError) as error:
         print("Mount setup failed: " + str(error), file=sys.stderr)
         raise SystemExit(1)
     except KeyboardInterrupt:

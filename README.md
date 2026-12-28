@@ -153,6 +153,11 @@ Advise you use both the HOSTNAME and IP address for each setup as sometimes loca
 ```
 ## Auto Mount
 
+Native SMB mounting requires CIFS support in the running kernel. The wizard
+checks this before requesting credentials. If the vendor kernel lacks it,
+installing `cifs-utils` or changing a package mirror will not add the driver;
+see [native CIFS on the Geniatech kernel](docs/native-cifs.md).
+
 Run `pivac mount`, choose option 3 in `pivac wizard`, or pass
 `--configure-mount` during installation. Setup prompts for the SMB share path,
 local mount directory, username, optional domain, hidden password, and JSON
