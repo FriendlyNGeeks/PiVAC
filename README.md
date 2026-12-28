@@ -59,12 +59,44 @@ See [hardware profiles, pinout and installation notes](GENIATECH-PORT-REVIEW.md)
 
 ```sh
 wget -O /tmp/pivac-install.sh https://raw.githubusercontent.com/FriendlyNGeeks/PiVAC/main/scripts/autoInstall.sh
-sudo bash /tmp/pivac-install.sh --yes
+sudo bash /tmp/pivac-install.sh
 ```
 
-Realtek mode switching is disabled by default. Use `--check` to inspect
-board detection, or `--help` for installer options. Configuration is retained
-on upgrades. Other Rockchip boards require their own verified pinout.
+Without flags, the installer opens the setup menu and installs the `pivac`
+command. Use `--yes` for a full install without menu prompts, or `--help` for
+all flags. For example:
+
+```sh
+sudo bash /tmp/pivac-install.sh --yes --board geniatech-xpi3566-zero --rotation 0
+```
+
+After installation:
+
+```sh
+pivac --help
+pivac status
+pivac stop
+pivac start
+pivac restart
+pivac logs --follow
+pivac wizard
+pivac mount
+pivac rotate 0
+pivac doctor
+```
+
+Service/configuration commands request sudo when needed. The wizard includes
+full install/update, prerequisites, automount, SPI/I2C setup, source update,
+watchdog service, diagnostics, optional Realtek mode switching, and rotation.
+
+The application lives in `/opt/pivac`, its Python environment in
+`/opt/pivac-venv`, and the launcher at `/usr/local/bin/pivac`. An old application
+directory occupying the launcher's path is preserved under a timestamped
+legacy name. Fan and hardware settings are retained during migration.
+GitHub's automatically generated main.zip includes the same installer and CLI.
+
+Realtek switching remains off by default. Other Rockchip boards require a
+verified pinout/profile.
 
 ## Getting Started
 Raspberry Pi Ventilation and Air Conditioning
@@ -110,13 +142,22 @@ Advise you use both the HOSTNAME and IP address for each setup as sometimes loca
 ```
 ## Auto Mount
 
-- automount
-```automount.sh
-  sudo -s nano /etc/fstab         
-  # add to bottom of file
-  # network share mount
-  //192.168.x.xxx/dev/RASPBERRY/PiVAC /home/pi/mnt cifs user=JANE,pass=XXXXX 0 0
-```
+Run `pivac mount`, choose option 3 in `pivac wizard`, or pass
+`--configure-mount` during installation. Setup prompts for the SMB share path,
+local mount directory, username, optional domain, hidden password, and JSON
+filename (default `remote_config.json`). No personal connection details are
+included in the installer.
+
+Credentials are saved only on the installing machine in
+`/etc/pivac/private/smb.credentials` (mode 0600, in a 0700 directory).
+The managed fstab entry references that file and uses a read-only systemd
+automount with network timeouts and `nofail`. It never embeds the password.
+A backup of fstab is made before changes; unrelated entries are retained.
+
+`/etc/pivac/runtime.env` tells the service where to load the remote JSON file.
+The application keeps its local fallback when the share is unavailable.
+Setup tests only the selected mount, rather than running `mount -a`.
+An active PiVAC service restarts after mount configuration to load the path.
 
 ## Service
 

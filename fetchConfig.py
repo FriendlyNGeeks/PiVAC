@@ -1,10 +1,11 @@
 import json
+import os
 
 def fetch_Settings():
 	#stored in project directory
 	default_config = 'default_config.json'
 	#set UNC path after auto mount is established
-	remote_config = '/usr/local/share/remote_config.json'
+	remote_config = os.environ.get("PIVAC_REMOTE_CONFIG", "/usr/local/share/remote_config.json")
 	#set for if statement
 	fetchConfig = "null"
 

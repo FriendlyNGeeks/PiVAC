@@ -11,7 +11,7 @@ Save the installer before running it:
 
 ```sh
 wget -O /tmp/pivac-install.sh https://raw.githubusercontent.com/FriendlyNGeeks/PiVAC/main/scripts/autoInstall.sh
-sudo bash /tmp/pivac-install.sh --yes
+sudo bash /tmp/pivac-install.sh
 ```
 
 Use `--check` to inspect detection without changing the system.
@@ -19,11 +19,22 @@ Use `--board raspberry-pi` or `--board geniatech-xpi3566-zero` to
 select a documented profile explicitly. `--no-start` installs without
 starting. Raspberry Pi SPI/I2C enablement may require rebooting.
 
-The installer installs Debian packages and an isolated Python environment;
-it does not upgrade the whole OS or change fstab. Existing fallback data
-and hardware settings are retained, and an existing install is backed up.
-Remote configuration remains optional at
-`/usr/local/share/remote_config.json`; configure its mount separately.
+Without flags the installer opens the setup menu. `--yes` selects a full
+install without menu prompts, and `--action` selects one operation directly.
+Installation automatically sets up `pivac --help`, `pivac start`, `pivac stop`,
+`pivac status`, and `pivac wizard`.
+
+The application is installed in `/opt/pivac`, retaining fallback data and
+hardware settings. The old `/usr/local/bin/pivac` application directory is
+preserved under a timestamped legacy name so that path can become the CLI.
+The installer uses an isolated Python environment and does not upgrade the OS.
+
+Remote configuration is optional. `pivac mount` prompts for the share, local
+directory, username and a hidden password. Credentials remain in
+`/etc/pivac/private/smb.credentials` with mode 0600; fstab contains only a file
+reference. The service reads the selected JSON path from
+`/etc/pivac/runtime.env`. Installs without that environment file retain the
+legacy `/usr/local/share/remote_config.json` fallback path.
 
 Realtek mode switching is OFF by default. The Geniatech board already
 exposes the adapter as Ethernet. Only pass `--modeswitch` on adapters
