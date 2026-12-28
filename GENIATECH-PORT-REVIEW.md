@@ -88,7 +88,10 @@ after startup; button B wakes it. Button A shutdown is disabled by
 default until wiring and button polarity have been checked.
 
 Configure fan channel numbers and Prometheus URLs in the existing data
-config. Configured fans start at full output, then follow temperatures.
+config. A `Fan` value may be a single channel or an array: `"Fan": [3, 7]`
+makes both fans follow that machine's temperature, including startup and
+full-output fallback. The default PEONS entry uses channels 3 and 7;
+WATCHTOWER uses 11 and ZEROSOL uses 15. Configured fans start at full output, then follow temperatures.
 Unavailable temperatures select full output (FAILSAFE), not LOW.
 Unconfigured channels are left untouched.
 

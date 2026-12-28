@@ -41,6 +41,18 @@ class Profiles(unittest.TestCase):
 
 
 class FanControl(unittest.TestCase):
+    def test_fan_group_follows_one_temperature_and_validates_before_writing(self):
+        controller = Mock()
+        with patch.object(fetchFans, "initialize", return_value=controller):
+            fetchFans.set_Fan_Speed([3, 7], 75, "MED")
+            self.assertEqual(controller.set_speed.call_args_list,
+                             [unittest.mock.call(3, 75), unittest.mock.call(7, 75)])
+            controller.reset_mock()
+            for invalid in ([], [3, 16], [3, True]):
+                with self.assertRaises(ValueError):
+                    fetchFans.set_Fan_Speed(invalid, 75, "MED")
+            controller.set_speed.assert_not_called()
+
     def test_full_on_off_and_partial_register_writes(self):
         pwm = hardware.PWM.__new__(hardware.PWM)
         pwm.address, pwm.bus = 0x40, Mock()
