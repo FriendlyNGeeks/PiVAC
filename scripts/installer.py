@@ -62,10 +62,10 @@ def run(command, **kwargs):
 def prompt(message):
     if sys.stdin.isatty():
         return input(message)
-    with open("/dev/tty", "r+") as tty:
-        tty.write(message)
-        tty.flush()
-        answer = tty.readline()
+    with open("/dev/tty", "r") as tty_in, open("/dev/tty", "w") as tty_out:
+        tty_out.write(message)
+        tty_out.flush()
+        answer = tty_in.readline()
         if not answer:
             raise ValueError("Interactive input closed")
         return answer.rstrip("\r\n")
