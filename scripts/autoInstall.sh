@@ -10,13 +10,17 @@ Usage: sudo bash autoInstall.sh [flags]
   --menu                         Open the interactive menu (default)
   --yes                          Full install without confirmation prompts
   --action ACTION                install, dependencies, mount, interfaces,
-                                 source, watchdog, check, modeswitch, rotation
+                                 source, watchdog, check, modeswitch, rotation, temperature
   --board BOARD                  auto, raspberry-pi, geniatech-xpi3566-zero
   --rotation 0|180                Set persistent TFT orientation
   --configure-mount              Prompt for SMB configuration during install
   --modeswitch                   Opt into Realtek switching (disables Wi-Fi)
   --no-start                    Install without starting the service
   --check                        Inspect board detection without changes
+  --temperature-provider SOURCE  prometheus (legacy default) or pivac
+  --temperature-port PORT        Provider port: Prometheus 9090, PiVAC 9510
+  --temperature-max-age SECONDS  Maximum measurement age (default: 30)
+Temperature setup: --action temperature (or menu option 10); --yes skips prompts.
 Mount parameters (for --action mount or --configure-mount; omitted fields prompt):
   --share //SERVER/SHARE[/FOLDER]  Remote SMB share; quote paths with spaces
   --mountpoint /ABSOLUTE/PATH     Local directory (prompt default: /mnt/pivac-config)

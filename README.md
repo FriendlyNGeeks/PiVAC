@@ -116,6 +116,13 @@ Inspired from the [Raspberry Pi Server Mark III](https://uplab.pro/2020/12/raspb
 
 ## Configuration
 
+PiVAC supports Prometheus (default port 9090) and a standalone direct temperature
+client (default port 9510), requiring only Python's standard library on monitored
+boards. Configure the provider using `pivac temperature` or setup menu option 10.
+See [client installation, Alpine/OpenRC and Debian/Ubuntu/systemd support,
+sensor diagnostics, configuration and failsafe behavior](docs/temperature-client.md).
+Existing node JSON without a provider remains compatible with Prometheus.
+
 Advise you use both the HOSTNAME and IP address for each setup as sometimes local host are unavailable the script will attempt the IP address. Add or subtract as many units to monitor as you like. The Adafruit Servo hat has more channels or if you just want temps mark fan as "null". Keep a basic fallback config in /home/pi else set "mount" path in `fetechConfig.py` to a `remote_config.py`:
 - default_config.json
 ```default_config.json

@@ -10,7 +10,7 @@ import sys
 APP_DIR = Path("/opt/pivac")
 INSTALLER = APP_DIR / "scripts" / "autoInstall.sh"
 COMMANDS = ("start", "stop", "restart", "status", "logs", "wizard", "install",
-            "mount", "doctor", "watchdog", "rotate")
+            "mount", "doctor", "watchdog", "rotate", "temperature")
 MOUNT_FIELDS = ("share", "mountpoint", "username", "domain", "config_file")
 
 EXAMPLES = """Quick examples:
@@ -56,6 +56,12 @@ def mount_options(command):
                          help='Optional SMB domain/workgroup; omit to prompt, or use --domain "" for none.')
     command.add_argument("--config-file", metavar="FILENAME",
                          help="JSON filename inside the share, not a path; omit to prompt (default: remote_config.json).")
+
+
+def temperature_options(command):
+    command.add_argument("--temperature-provider", choices=("prometheus", "pivac"), help="Temperature source; old configs default to prometheus.")
+    command.add_argument("--temperature-port", type=int, help="Provider port: Prometheus 9090, PiVAC client 9510.")
+    command.add_argument("--temperature-max-age", type=float, help="Maximum measurement age in seconds (default: 30).")
 
 
 def parser():
@@ -115,6 +121,13 @@ def parser():
     install.add_argument("--configure-mount", action="store_true", help="Run prompted SMB automount setup during installation.")
     install.add_argument("--modeswitch", action="store_true", help="Opt into Realtek USB mode switching and disable Wi-Fi; leave off for adapters already detected as Ethernet.")
     install.add_argument("--no-start", action="store_true", help="Install without starting PiVAC; start later with pivac start.")
+    temperature_options(install)
+    temperature = add("temperature", "Configure temperature provider and port",
+        "Save controller defaults in /etc/pivac/temperature.json and restart an active service.\n"
+        "Choose exactly one of prometheus or pivac; nodes may override Provider and Port.",
+        "Examples:\n  pivac temperature\n  pivac temperature --yes --temperature-provider pivac --temperature-port 9510")
+    temperature.add_argument("--yes", action="store_true", help="Use defaults for omitted options without prompting.")
+    temperature_options(temperature)
     mount = add("mount", "Configure SMB automount and remote JSON",
         "Configure the remote JSON share. All flags are optional: omitted fields\n"
         "are prompted. The password is ALWAYS requested with terminal echo off.\n"
@@ -161,6 +174,7 @@ def command_for(args):
         command = ["journalctl", "-u", "pivac.service", "-n", str(args.lines)]
         return command + (["-f"] if args.follow else ["--no-pager"])
     flags = {"wizard": ["--menu"], "mount": ["--action", "mount"],
+             "temperature": ["--action", "temperature"],
              "doctor": ["--action", "check"], "watchdog": ["--action", "watchdog"]}
     if args.command == "install":
         extra = ["--action", "install", "--board", args.board]
@@ -178,6 +192,13 @@ def command_for(args):
                 value = getattr(args, field)
                 if value is not None:
                     extra += ["--" + field.replace("_", "-"), value]
+    if args.command in ("install", "temperature"):
+        if args.command == "temperature" and args.yes:
+            extra.append("--yes")
+        for field in ("temperature_provider", "temperature_port", "temperature_max_age"):
+            value = getattr(args, field)
+            if value is not None:
+                extra += ["--" + field.replace("_", "-"), str(value)]
     return elevated(["bash", str(INSTALLER), *extra])
 
 

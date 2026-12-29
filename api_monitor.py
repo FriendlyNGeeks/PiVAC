@@ -19,6 +19,7 @@ import fetchTemps
 class monitor:
     def __init__(self):
         self.mainConfig = fetchConfig.fetch_Settings()
+        self.temperature_settings = fetchTemps.load_settings()
         self.hardware = load_config()
         self.disp = Display(self.hardware)
         self.image = Image.new("RGB", (self.disp.width, self.disp.height))
@@ -38,10 +39,9 @@ class monitor:
         rows, data = [], []
         for item in self.mainConfig:
             name, label = item["Name"], item["disName"]
-            degree = fetchTemps.prometheusResponse(name, item["Address"][0]["URL"],
-                                                   item["Address"][1]["IP"])
-            color, speed = fetchTemps.get_Color(int(degree), item["Fan"])
-            text = label + (": NA" if degree in ("-1", "", "0") else ": " + degree + "Â°")
+            degree = fetchTemps.temperature_response(item, self.temperature_settings)
+            color, speed = fetchTemps.get_Color(degree, item["Fan"])
+            text = label + (": NA" if degree == "-1" else ": " + degree + "°")
             rows.append((text, color))
             data.append({name: dict(name=name, disName=label, temp=degree,
                                    color=color, speed=speed)})
@@ -97,7 +97,7 @@ class monitor:
                     future = None
                 if future is None and now >= next_fetch:
                     future = network.submit(self._fetch_temperatures)
-                    next_fetch = now + 120
+                    next_fetch = now + 10
                 if self.screen_awake and (now >= next_frame or state["countdown"] != last_countdown):
                     self._render(state["countdown"])
                     last_countdown = state["countdown"]

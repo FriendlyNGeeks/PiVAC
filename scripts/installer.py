@@ -20,7 +20,7 @@ LEGACY = Path("/usr/local/bin/pivac")
 CONFIG = Path("/etc/pivac")
 SYSTEMD = Path("/etc/systemd/system")
 SOURCE_URL = "https://codeload.github.com/FriendlyNGeeks/PiVAC/zip/refs/heads/main"
-ACTIONS = ("install", "dependencies", "mount", "interfaces", "source", "watchdog", "check", "modeswitch", "rotation")
+ACTIONS = ("install", "dependencies", "mount", "interfaces", "source", "watchdog", "check", "modeswitch", "rotation", "temperature")
 
 
 def arguments(argv=None):
@@ -39,7 +39,15 @@ def arguments(argv=None):
     parser.add_argument("--username", help="SMB username; omit to prompt. Password is always hidden and prompted.")
     parser.add_argument("--domain", help="Optional SMB domain; use an empty string for none.")
     parser.add_argument("--config-file", help="JSON filename within the share; omit to prompt.")
-    return parser.parse_args(argv)
+    parser.add_argument("--temperature-provider", choices=("prometheus", "pivac"))
+    parser.add_argument("--temperature-port", type=int, help="Provider port (Prometheus: 9090, PiVAC: 9510)")
+    parser.add_argument("--temperature-max-age", type=float, help="Maximum sample age in seconds (default: 30)")
+    args = parser.parse_args(argv)
+    if args.temperature_port is not None and not 1 <= args.temperature_port <= 65535:
+        parser.error("Temperature port must be in 1..65535")
+    if args.temperature_max_age is not None and not 0 < args.temperature_max_age < float("inf"):
+        parser.error("Temperature maximum age must be finite and positive")
+    return args
 
 
 def detect_board(board):
@@ -174,6 +182,39 @@ class Installer:
         if restart_if_active and was_active and not self.args.no_start:
             run(["systemctl", "restart", "pivac.service"])
 
+    def temperature(self, restart=True):
+        path = CONFIG / "temperature.json"
+        current = json.loads(path.read_text()) if path.exists() else {}
+        provider = self.args.temperature_provider
+        if provider is None:
+            if self.args.yes:
+                provider = current.get("provider", "prometheus")
+            else:
+                default = current.get("provider", "prometheus")
+                provider = prompt("Temperature provider (prometheus/pivac) [" + default + "]: ").strip() or default
+        if provider not in ("prometheus", "pivac"):
+            raise ValueError("Choose prometheus or pivac")
+        default_port = current.get("port") if provider == current.get("provider") else None
+        default_port = default_port or (9090 if provider == "prometheus" else 9510)
+        port = self.args.temperature_port
+        if port is None:
+            port = default_port if self.args.yes else int(prompt("Temperature port [" + str(default_port) + "]: ").strip() or default_port)
+        age = self.args.temperature_max_age
+        if age is None:
+            age = current.get("max_age_seconds", 30)
+        if not 1 <= port <= 65535 or not 0 < age < float("inf"):
+            raise ValueError("Invalid temperature port or maximum sample age")
+        CONFIG.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            shutil.copy2(path, path.with_name(path.name + ".backup." + str(time.time_ns())))
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(dict(provider=provider, port=port, max_age_seconds=age), indent=2) + "\n")
+        temporary.replace(path)
+        print("Temperature defaults:", provider, "port", port, "maximum age", age, "seconds")
+        print("Per-node Provider/Port/MaxAgeSeconds override these defaults, including remote JSON nodes.")
+        if restart and service_active() and not self.args.no_start:
+            run(["systemctl", "restart", "pivac.service"])
+
     def mount(self):
         source = self.get_source()
         command = ["python3", source / "scripts/configure_mount.py"]
@@ -235,6 +276,10 @@ class Installer:
         self.dependencies()
         self.interfaces()
         self.install_source(restart_if_active=False)
+        # Keep existing configurations on unattended updates unless requested.
+        if not self.args.yes or any(value is not None for value in
+                (self.args.temperature_provider, self.args.temperature_port, self.args.temperature_max_age)):
+            self.temperature(restart=False)
         if self.args.configure_mount or (not self.args.yes and self.ask_mount()):
             self.mount()
         if self.args.modeswitch:
@@ -256,7 +301,7 @@ class Installer:
 
     def menu(self):
         entries = {"1": "install", "2": "dependencies", "3": "mount", "4": "interfaces",
-                   "5": "source", "6": "watchdog", "7": "check", "8": "modeswitch", "9": "rotation"}
+                   "5": "source", "6": "watchdog", "7": "check", "8": "modeswitch", "9": "rotation", "10": "temperature"}
         while True:
             print("\nPiVAC setup wizard")
             print("1) Full install/update")
@@ -268,6 +313,7 @@ class Installer:
             print("7) Check installation and service")
             print("8) Enable optional Realtek USB mode switching")
             print("9) Set TFT orientation")
+            print("10) Configure temperature provider and port")
             print("0) Exit")
             selection = prompt("Select an option: ").strip()
             if selection == "0":
