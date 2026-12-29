@@ -18,14 +18,14 @@ def start_Service(name, service):
 
 def main():
     logging.basicConfig(level=logging.INFO)
-    os.environ["jsonData"] = '{"data":[]}'
-    fetchFans.initialize()
-    # Start configured fans at full output before potentially slow network fetches.
     from fetchConfig import fetch_Settings
-    for item in fetch_Settings():
-        if item["Fan"] not in (None, "null"):
-            fetchFans.set_Fan_Speed(item["Fan"], 100, "STARTUP")
-    services = [("monitor", monitor()), ("api", apiHttp())]
+    from fetchTemps import load_settings
+    from fan_state import FanState
+    config, settings = fetch_Settings(), load_settings()
+    fetchFans.initialize()
+    state = FanState(config, fetchFans.set_Fan_Speed, settings)
+    state.tick()  # Full output until each node has a valid fresh reading.
+    services = [("monitor", monitor(state, config, settings)), ("api", apiHttp(state))]
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
     futures = [executor.submit(start_Service, name, service) for name, service in services]
     done, _ = concurrent.futures.wait(futures, return_when=concurrent.futures.FIRST_COMPLETED)

@@ -114,9 +114,12 @@ class Providers(unittest.TestCase):
         screen = api_monitor.monitor.__new__(api_monitor.monitor)
         screen.mainConfig = [dict(self.node, disName="Test", Fan=3)]
         screen.temperature_settings = {"provider": "pivac"}
+        from fan_state import FanState
         for value, speed in (("58.9", "MED"), ("-1", "FAILSAFE")):
-            with patch.object(fetchTemps, "temperature_response", return_value=value) as fetch, \
-                    patch.object(fetchTemps.fetchFans, "set_Fan_Speed"):
+            screen.state = FanState(screen.mainConfig, Mock(), screen.temperature_settings)
+            reading = dict(temperature_c=float(value) if value != "-1" else None,
+                           timestamp=time.time(), status="online" if value != "-1" else "unreachable")
+            with patch.object(fetchTemps, "temperature_reading", return_value=reading) as fetch:
                 rows, data = screen._fetch_temperatures()
                 fetch.assert_called_once_with(screen.mainConfig[0], screen.temperature_settings)
                 self.assertEqual(data["data"][0]["test"]["speed"], speed)

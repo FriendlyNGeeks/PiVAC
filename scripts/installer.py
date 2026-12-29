@@ -138,6 +138,8 @@ class Installer:
         elif LEGACY.exists() and "# PiVAC command launcher" not in LEGACY.read_text():
             raise ValueError("Cannot replace an unrelated command at the pivac command path")
         source = self.get_source()
+        if not (source / "dashboard/dist/index.html").is_file():
+            raise ValueError("Dashboard assets missing from source; build dashboard/ before packaging PiVAC")
         self.environment(source)
         was_active = service_active()
         if was_active:
@@ -150,7 +152,7 @@ class Installer:
             backup = APP.with_name(APP.name + ".backup." + str(time.time_ns()))
             APP.rename(backup)
             print("Previous application preserved at", backup)
-        shutil.copytree(source, APP, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"))
+        shutil.copytree(source, APP, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc", "node_modules", ".vite"))
         if data is not None:
             (APP / "default_config.json").write_bytes(data)
         CONFIG.mkdir(parents=True, exist_ok=True)

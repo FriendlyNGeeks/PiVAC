@@ -1,3 +1,4 @@
 smbus2>=0.4.3,<1
 spidev>=3.5,<4
+aiohttp>=3.10,<4
 # Pillow, NumPy, requests and gpiod use Debian/Raspberry Pi OS packages.

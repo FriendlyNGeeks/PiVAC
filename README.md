@@ -116,6 +116,11 @@ Inspired from the [Raspberry Pi Server Mark III](https://uplab.pro/2020/12/raspb
 
 ## Configuration
 
+The dashboard provides a React + Vite interface at `/`, a latest-only
+JSON response at `/api/status`, controller-only WebSocket updates and manual
+fan controls, temperature graphs, and an always-visible TFT framebuffer mirror.
+See [dashboard preview, safety behavior and packaging](docs/dashboard.md).
+
 PiVAC supports Prometheus (default port 9090) and a standalone direct temperature
 client (default port 9510), requiring only Python's standard library on monitored
 boards. Configure the provider using `pivac temperature` or setup menu option 10.

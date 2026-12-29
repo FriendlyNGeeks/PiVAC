@@ -77,6 +77,7 @@ class ResponsiveMonitor(unittest.TestCase):
         screen.backlight = Mock()
         screen.disp = Mock()
         screen.screen_awake = True
+        screen.state = Mock()
         screen._render = Mock()
         screen._fetch_temperatures = Mock()
         future = Mock()

@@ -1,0 +1,2 @@
+# Hardware-free dashboard preview and WebSocket server.
+aiohttp>=3.10,<4

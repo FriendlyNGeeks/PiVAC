@@ -164,7 +164,8 @@ class Display:
 
     def image(self, image, rotation=0):
         import numpy as np
-        image = image.rotate(rotation).convert("RGB")
+        from tft_render import panel_image
+        image = panel_image(image, rotation)
         if image.size != (self.width, self.height):
             raise ValueError("Image dimensions do not match TFT")
         x, y = self.config["x_offset"], self.config["y_offset"]

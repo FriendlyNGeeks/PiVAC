@@ -64,7 +64,7 @@ def measurement(payload, provider, max_age, now):
     return valid_temperature(value)
 
 
-def temperature_response(node, settings=None):
+def temperature_reading(node, settings=None):
     settings = settings or {}
     try:
         provider = node.get("Provider", settings.get("provider", "prometheus"))
@@ -76,7 +76,8 @@ def temperature_response(node, settings=None):
             raise ValueError("Invalid maximum age")
         addresses = [node["Address"][0]["URL"], node["Address"][1]["IP"]]
     except (KeyError, IndexError, TypeError, ValueError, AttributeError):
-        return "-1"
+        return {"temperature_c": None, "timestamp": None, "status": "invalid"}
+    failure = "unreachable"
     for address in addresses:
         try:
             url = endpoint(address, provider, port)
@@ -88,11 +89,20 @@ def temperature_response(node, settings=None):
                 url += "/temperature"
             response = requests.get(url, **kwargs)
             response.raise_for_status()
-            value = measurement(response.json(), provider, max_age, time.time())
-            return format(value, ".6g")
-        except (requests.RequestException, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+            payload = response.json()
+            value = measurement(payload, provider, max_age, time.time())
+            timestamp = payload["data"]["result"][0]["value"][0] if provider == "prometheus" else payload["timestamp"]
+            return {"temperature_c": value, "timestamp": float(timestamp), "status": "online"}
+        except (requests.RequestException, OSError):
             continue
-    return "-1"
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+            failure = "stale" if "Stale or future" in str(error) else "invalid"
+    return {"temperature_c": None, "timestamp": None, "status": failure}
+
+
+def temperature_response(node, settings=None):
+    reading = temperature_reading(node, settings)
+    return "-1" if reading["temperature_c"] is None else format(reading["temperature_c"], ".6g")
 
 
 def prometheusResponse(name, url, ip):

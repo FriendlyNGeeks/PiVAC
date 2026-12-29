@@ -18,6 +18,22 @@ import configure_mount
 
 
 class CommandTests(unittest.TestCase):
+    def test_source_without_dashboard_assets_does_not_stop_existing_service(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            source.mkdir()
+            setup = installer.Installer(installer.arguments(["--action", "source"]), root)
+            setup.get_source = Mock(return_value=source)
+            setup.environment = Mock()
+            with patch.multiple(installer, APP=root / "app", LEGACY=root / "pivac"), \
+                 patch.object(installer, "service_active") as active, patch.object(installer, "run") as run:
+                with self.assertRaisesRegex(ValueError, "Dashboard assets missing"):
+                    setup.install_source()
+                active.assert_not_called()
+                run.assert_not_called()
+                setup.environment.assert_not_called()
+
     def test_help_does_not_need_root_or_execute_commands(self):
         with patch.object(pivac_cli.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()) as output:
             with self.assertRaises(SystemExit) as result:
@@ -112,6 +128,8 @@ class CommandTests(unittest.TestCase):
             args = installer.arguments(["--action", "source"])
             source = root / "source"
             source.mkdir()
+            (source / "dashboard/dist").mkdir(parents=True)
+            (source / "dashboard/dist/index.html").write_text("<html>PiVAC</html>")
             for name in ("main.py", "pivac_cli.py", "default_config.json"):
                 (source / name).write_text((ROOT / name).read_text())
             for subdir in ("services", "scripts"):
