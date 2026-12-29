@@ -18,6 +18,8 @@ class FanState:
         self.actuation_error = None
         self.retention = 600
         self.demo_faults = set()
+        self.controller = dict(temperature_c=None, temperature_status="unavailable",
+                               uptime_seconds=None, sampled_at=None)
         self.tft = dict(available=False, awake=None, captured_at=None, sequence=0,
                         width=None, height=None, rotation=None, countdown=None, data_url=None)
         for item in config:
@@ -166,7 +168,17 @@ class FanState:
                         poll_interval_seconds=2 if self.demo else 10, nodes=nodes, data=legacy,
                         events=list(self.events), actuation_error=self.actuation_error,
                         tft={key: value for key, value in self.tft.items() if key != "data_url"},
+                        controller=copy.deepcopy(self.controller),
                         demo_faults=sorted(self.demo_faults))
+
+    def update_controller(self, temperature_c, uptime_seconds):
+        valid = type(temperature_c) in (int, float) and math.isfinite(temperature_c) and 0 <= temperature_c <= 150
+        valid_uptime = type(uptime_seconds) in (int, float) and math.isfinite(uptime_seconds) and uptime_seconds >= 0
+        with self.lock:
+            self.controller.update(temperature_c=temperature_c if valid else None,
+                                   temperature_status="online" if valid else "unavailable",
+                                   uptime_seconds=uptime_seconds if valid_uptime else None,
+                                   sampled_at=self.clock())
 
     def latest_status(self):
         """Compact public HTTP contract: latest values only, no time/history."""

@@ -8,6 +8,14 @@ or Prometheus, retains history, arbitrates fan outputs, and broadcasts the
 aggregated state. Fonts and scripts are bundled locally; there are no CDN or
 external font requests.
 
+The PiVAC host strip shows its own current CPU/SoC temperature and system uptime.
+These are read locally from thermal sysfs and `/proc/uptime` once per software
+display frame (about once a second), including while the physical TFT sleeps,
+and sent on the same WebSocket. This is host boot uptime, not dashboard session
+age. Missing host sensors are labeled unavailable; the demo labels its host
+values as simulated. The latest-only `/api/status` remains restricted to nodes
+and does not expose host uptime or measurement timestamps.
+
 Use the hardware-free preview below to review the interface without controlling
 real fans.
 

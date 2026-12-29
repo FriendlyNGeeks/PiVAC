@@ -6,6 +6,7 @@ import {
   Check,
   ChevronRight,
   CircleHelp,
+  Clock3,
   Cpu,
   ExternalLink,
   Fan,
@@ -38,6 +39,17 @@ const duration = (value) =>
   value < 60
     ? `${Math.floor(value)}s`
     : `${Math.floor(value / 60)}m ${Math.floor(value % 60)}s`;
+const hostUptime = (value) => {
+  if (value == null) return "—";
+  const days = Math.floor(value / 86400);
+  const hours = Math.floor((value % 86400) / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  return days
+    ? `${days}d ${hours}h ${minutes}m`
+    : hours
+      ? `${hours}h ${minutes}m`
+      : `${minutes}m ${Math.floor(value % 60)}s`;
+};
 const pointsFor = (history, start, span, width, height, min, max) => {
   let paths = [],
     current = [];
@@ -700,6 +712,11 @@ export default function App() {
   const safety = nodes.filter((node) => node.safety_forced).length;
   const manual = nodes.filter((node) => node.override).length;
   const now = status?.server_time ?? Date.now() / 1000;
+  const host = status?.controller;
+  const hostFresh =
+    connected && host?.sampled_at != null && now - host.sampled_at <= 5;
+  const hostTemperatureAvailable =
+    hostFresh && host.temperature_status === "online";
   const failedDemo = status?.demo_faults?.includes("WATCHTOWER");
   const nav = [
     ["overview", LayoutDashboard, "Overview"],
@@ -810,6 +827,43 @@ export default function App() {
               <span className="mono">{"{ }"}</span> Status API{" "}
               <ExternalLink size={13} />
             </a>
+          </section>
+          <section className="host-strip" aria-label="PiVAC host metrics">
+            <span className="host-identity">
+              <Server size={14} />
+              PiVAC host
+            </span>
+            <div>
+              <Cpu size={14} />
+              <span>
+                CPU / SOC
+                <strong>
+                  {hostTemperatureAvailable ? decimal(host.temperature_c) : "—"}
+                  <small>°C</small>
+                </strong>
+              </span>
+            </div>
+            <div>
+              <Clock3 size={14} />
+              <span>
+                SYSTEM UPTIME
+                <strong>
+                  {hostFresh ? hostUptime(host.uptime_seconds) : "—"}
+                </strong>
+              </span>
+            </div>
+            <span
+              className={`host-live ${hostTemperatureAvailable ? "" : "warning-text"}`}
+            >
+              <i className="tiny-dot" />
+              {demo
+                ? "SIMULATED"
+                : !hostFresh
+                  ? "AWAITING HOST"
+                  : hostTemperatureAvailable
+                    ? "LIVE"
+                    : "SENSOR UNAVAILABLE"}
+            </span>
           </section>
           <div className={`environment-banner ${demo ? "demo" : "live"}`}>
             <div>

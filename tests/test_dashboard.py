@@ -16,6 +16,7 @@ from PIL import Image
 from api_server import create_app
 from fan_state import FanState
 from tft_render import encode_frame, render_tft, rows_from_status
+from host_metrics import read_host_metrics
 
 
 def config(fan=3, name="NODE"):
@@ -153,6 +154,35 @@ class FanPolicy(unittest.TestCase):
         self.assertEqual(self.writer.call_args.args[1], 22)
 
 
+class HostMetrics(unittest.TestCase):
+    def test_current_temperature_and_system_uptime_use_local_kernel_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            zone = root / "thermal_zone1"
+            zone.mkdir()
+            (zone / "type").write_text("cpu-thermal")
+            (zone / "temp").write_text("42500")
+            uptime = root / "uptime"
+            uptime.write_text("90061.5 120000")
+            self.assertEqual(read_host_metrics(root, uptime), {"temperature_c": 42.5, "uptime_seconds": 90061.5})
+            (zone / "temp").write_text("NaN")
+            uptime.write_text("bad")
+            self.assertEqual(read_host_metrics(root, uptime), {"temperature_c": None, "uptime_seconds": None})
+
+    def test_host_metrics_refresh_in_websocket_state_but_not_http_status(self):
+        state = FanState([config()], Mock(), clock=lambda: 1000)
+        state.update_controller(42.1, 90061)
+        self.assertEqual(state.snapshot()["controller"]["temperature_c"], 42.1)
+        self.assertEqual(state.snapshot()["controller"]["uptime_seconds"], 90061)
+        self.assertEqual(state.snapshot()["controller"]["sampled_at"], 1000)
+        state.update_controller(43.2, 90062)
+        self.assertEqual(state.snapshot()["controller"]["temperature_c"], 43.2)
+        self.assertNotIn("controller", state.latest_status())
+        state.update_controller(float("nan"), -1)
+        self.assertEqual(state.snapshot()["controller"]["temperature_status"], "unavailable")
+        self.assertIsNone(state.snapshot()["controller"]["uptime_seconds"])
+
+
 class TftFrames(unittest.TestCase):
     def test_rotation_colors_and_exact_image_payload(self):
         image = Image.new("RGB", (2, 2), (255, 0, 0))
@@ -261,6 +291,7 @@ class WebProtocol(unittest.IsolatedAsyncioTestCase):
         for value in (42, 43, 44):
             self.state.update_reading("NODE", dict(temperature_c=value, timestamp=time.time(), status="online"))
         self.state.publish_tft(Image.new("RGB", (135, 240), "red"), 0)
+        self.state.update_controller(43, 86400)
         self.state.set_override("NODE", True, 52)
         payload = await (await self.client.get("/api/status")).json()
         node = payload["data"][0]["NODE"]

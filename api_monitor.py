@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from tft_render import render_tft, rows_from_status
+from host_metrics import read_host_metrics
 from controls import ButtonControls
 from hardware import Display, GPIO, load_config
 import fetchConfig
@@ -43,7 +44,9 @@ class monitor:
     def _render(self, countdown):
         addresses = subprocess.check_output(["hostname", "-I"], timeout=2).decode().split()
         address = addresses[0] if addresses else "No IP"
-        uptime_seconds = float(Path("/proc/uptime").read_text().split()[0])
+        host = read_host_metrics()
+        self.state.update_controller(**host)
+        uptime_seconds = host["uptime_seconds"] or 0
         self.image = render_tft(rows_from_status(self.state.snapshot()), address, os.getloadavg()[0],
                                 uptime_seconds, countdown, self.disp.width, self.disp.height)
         if self.screen_awake:

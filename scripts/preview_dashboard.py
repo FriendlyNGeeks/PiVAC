@@ -43,6 +43,7 @@ def demo_app():
     simulated_clock[0] = None
     state.started_at = epoch
     state._event("Local simulator started · generated temperature history", "demo")
+    state.update_controller(47.2, 3600)
     frame = render_tft(rows_from_status(state.snapshot()), "127.0.0.1", 0.12, 3600)
     state.publish_tft(frame, 0, True)
     app = create_app(state)
@@ -58,6 +59,8 @@ def demo_app():
                     state.update_reading(node["Name"], dict(temperature_c=temperature(index, timestamp, epoch),
                                                           timestamp=timestamp, status="online"))
                 physical_awake = state.tft_snapshot()["awake"] is not False
+                state.update_controller(round(47.2 + .5 * math.sin((timestamp - epoch) / 40), 1),
+                                        3600 + timestamp - epoch)
                 frame = render_tft(rows_from_status(state.snapshot()), "127.0.0.1", 0.12,
                                    3600 + timestamp - epoch)
                 state.publish_tft(frame, 0, physical_awake)
